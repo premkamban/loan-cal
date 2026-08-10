@@ -1,0 +1,929 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Loan Instrument Panel — EMI Calculator</title>
+<style>
+  :root{
+    --bg-1:#080a12;
+    --bg-2:#10131f;
+    --panel:#131725;
+    --panel2:#171b2b;
+    --border:#262c40;
+    --border-soft:#1d2233;
+    --text:#f2f4f9;
+    --muted:#8891a8;
+    --muted2:#5a6178;
+    --amber:#f5b942;
+    --amber-dim:#5c4315;
+    --amber-glow:rgba(245,185,66,.16);
+    --green:#2dd4bf;
+    --green-dim:#154a44;
+    --green-glow:rgba(45,212,191,.14);
+    --red:#ff6b6b;
+    --red-dim:#5c2323;
+    --red-glow:rgba(255,107,107,.14);
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Roboto Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;color:var(--text);font-family:var(--sans);}
+  body{
+    padding:28px 18px 80px;
+    background:
+      radial-gradient(1100px 520px at 12% -8%, rgba(245,185,66,.07), transparent 60%),
+      radial-gradient(900px 480px at 100% 0%, rgba(45,212,191,.06), transparent 55%),
+      linear-gradient(180deg, var(--bg-2), var(--bg-1) 380px, var(--bg-1));
+    background-attachment:fixed;
+    position:relative;
+  }
+  body::before{
+    content:"";position:fixed;top:0;left:0;right:0;height:3px;z-index:20;
+    background:linear-gradient(90deg, var(--amber), var(--green) 55%, var(--red));
+    opacity:.85;
+  }
+  .wrap{max-width:1080px;margin:0 auto;}
+
+  /* Header */
+  .header{display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:10px;
+    padding-bottom:20px;margin-bottom:22px;border-bottom:1px solid var(--border);position:relative;}
+  .header h1{font-family:var(--serif);font-size:clamp(22px,3.4vw,30px);font-weight:600;margin:0 0 6px;
+    color:var(--text);letter-spacing:.01em;}
+  .header h1 .grad{
+    background:linear-gradient(90deg, var(--amber), #ffd98a 45%, var(--amber));
+    -webkit-background-clip:text;background-clip:text;color:transparent;font-style:italic;
+  }
+  .header .sub{font-size:12.5px;color:var(--muted);letter-spacing:.03em;}
+  .badge{font-family:var(--mono);font-size:10.5px;color:var(--amber);border:1px solid var(--amber-dim);
+    background:var(--amber-glow);padding:5px 10px;border-radius:20px;letter-spacing:.1em;
+    text-transform:uppercase;white-space:nowrap;}
+
+  /* Tabs */
+  .tabs{display:flex;gap:8px;margin-bottom:22px;}
+  .tab-btn{background:var(--panel);border:1px solid var(--border);color:var(--muted);
+    padding:11px 26px;border-radius:9px;font-size:12px;letter-spacing:.09em;text-transform:uppercase;
+    cursor:pointer;font-weight:700;font-family:var(--sans);transition:.18s ease;}
+  .tab-btn:hover{color:var(--text);border-color:var(--muted2);}
+  .tab-btn.active{color:var(--amber);background:linear-gradient(180deg, var(--amber-glow), transparent);
+    border-color:var(--amber-dim);box-shadow:0 0 0 1px var(--amber-dim), 0 6px 18px -8px rgba(245,185,66,.45);}
+  .tab-content{display:none;}
+  .tab-content.active{display:block;counter-reset:panel;}
+
+  /* Panels */
+  .panel{background:linear-gradient(180deg, var(--panel), var(--panel) 60%, var(--panel2));
+    border:1px solid var(--border);border-radius:10px;padding:22px;margin-bottom:16px;
+    box-shadow:0 1px 0 rgba(255,255,255,.02) inset, 0 10px 24px -18px rgba(0,0,0,.6);
+    counter-increment:panel;position:relative;}
+  .panel-title{font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--text);font-weight:600;
+    margin:0 0 18px;display:flex;align-items:center;gap:10px;font-family:var(--sans);}
+  .panel-title::before{
+    content: counter(panel, decimal-leading-zero);
+    font-family:var(--mono);font-size:10.5px;font-weight:700;color:var(--amber);
+    background:var(--amber-glow);border:1px solid var(--amber-dim);
+    width:24px;height:24px;border-radius:7px;flex:none;
+    display:flex;align-items:center;justify-content:center;letter-spacing:0;
+  }
+  .panel-title.g::before{color:var(--green);background:var(--green-glow);border-color:var(--green-dim);}
+  .panel-title.r::before{color:var(--red);background:var(--red-glow);border-color:var(--red-dim);}
+  .panel-title .dot{display:none;}
+
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;}
+  @media (max-width:760px){.grid{grid-template-columns:1fr;}}
+
+  .field{margin-bottom:14px;}
+  .field label{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-bottom:7px;
+    letter-spacing:.03em;}
+  .field label .val{font-family:var(--mono);color:var(--amber);font-size:12px;}
+  input[type=number], input[type=text]{
+    width:100%;background:var(--panel2);border:1px solid var(--border);color:var(--text);
+    font-family:var(--mono);font-size:14px;padding:10px 11px;border-radius:6px;letter-spacing:.02em;
+    transition:border-color .15s ease, box-shadow .15s ease;
+  }
+  input[type=number]:focus, input[type=text]:focus{outline:none;border-color:var(--amber-dim);
+    box-shadow:0 0 0 3px var(--amber-glow);}
+  input[type=range]{width:100%;accent-color:var(--amber);}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .toggle-group{display:flex;gap:5px;background:var(--panel2);border:1px solid var(--border);border-radius:7px;padding:4px;}
+  .toggle-group button{flex:1;background:transparent;border:none;color:var(--muted);font-family:var(--sans);
+    font-size:11.5px;letter-spacing:.03em;padding:8px 6px;border-radius:5px;cursor:pointer;transition:.15s ease;}
+  .toggle-group button:hover{color:var(--text);}
+  .toggle-group button.active{background:var(--amber-dim);color:var(--amber);font-weight:600;
+    box-shadow:0 4px 10px -4px rgba(245,185,66,.35);}
+
+  /* Odometer / readout */
+  .readout-row{display:grid;grid-template-columns:1.1fr .9fr;gap:16px;}
+  @media (max-width:760px){.readout-row{grid-template-columns:1fr;}}
+  .odometer{background:#04050a;border:1px solid var(--border);border-radius:9px;padding:20px 20px;text-align:center;
+    box-shadow:inset 0 0 24px rgba(245,185,66,.05), inset 0 1px 0 rgba(255,255,255,.03);position:relative;overflow:hidden;}
+  .odometer::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg, var(--amber-glow), transparent 40%);
+    pointer-events:none;opacity:.5;}
+  .odometer .lbl{font-size:10.5px;letter-spacing:.18em;color:var(--muted2);text-transform:uppercase;margin-bottom:8px;
+    position:relative;}
+  .odometer .num{font-family:var(--mono);font-size:clamp(28px,6vw,44px);font-weight:700;color:var(--amber);
+    letter-spacing:.02em;text-shadow:0 0 18px rgba(245,185,66,.45);font-variant-numeric:tabular-nums;position:relative;}
+  .odometer .num small{font-size:.42em;color:var(--muted);margin-left:6px;text-shadow:none;font-weight:500;}
+
+  .metrics{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .metric{background:var(--panel2);border:1px solid var(--border-soft);border-radius:7px;padding:12px 13px;
+    border-top:2px solid var(--border-soft);}
+  .metric .lbl{font-size:9.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:6px;}
+  .metric .v{font-family:var(--mono);font-size:16px;font-weight:600;color:var(--text);font-variant-numeric:tabular-nums;}
+  .metric .v.amber{color:var(--amber);}
+  .metric .v.green{color:var(--green);}
+  .metric .v.red{color:var(--red);}
+
+  /* Gauge */
+  .gauge-wrap{display:flex;flex-direction:column;align-items:center;justify-content:center;padding-top:4px;}
+  .gauge-caption{font-size:10.5px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase;margin-top:4px;}
+
+  /* Part payment list */
+  .pp-row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end;margin-bottom:10px;}
+  .pp-list{margin-top:10px;}
+  .pp-item{display:flex;justify-content:space-between;align-items:center;background:var(--panel2);
+    border:1px solid var(--border-soft);border-radius:6px;padding:9px 13px;margin-bottom:6px;font-size:12.5px;
+    border-left:2px solid var(--green-dim);}
+  .pp-item .l{color:var(--text);font-family:var(--mono);}
+  .pp-item .l .tag{color:var(--muted);font-family:var(--sans);margin-left:8px;}
+  .pp-item button{background:none;border:none;color:var(--red);cursor:pointer;font-size:16px;line-height:1;padding:2px 6px;
+    transition:.15s ease;border-radius:4px;}
+  .pp-item button:hover{background:var(--red-glow);}
+  .btn{background:linear-gradient(180deg, var(--amber-dim), #4a3610);color:var(--amber);border:1px solid var(--amber-dim);
+    border-radius:6px;font-family:var(--sans);font-size:12.5px;font-weight:600;padding:10px 16px;cursor:pointer;
+    letter-spacing:.02em;transition:.15s ease;}
+  .btn:hover{filter:brightness(1.2);box-shadow:0 4px 12px -6px rgba(245,185,66,.4);}
+  .btn.ghost{background:transparent;color:var(--muted);border:1px solid var(--border);}
+  .btn.ghost:hover{color:var(--text);border-color:var(--muted2);}
+  .empty-note{font-size:12px;color:var(--muted2);font-style:italic;padding:6px 2px;}
+
+  /* Comparison */
+  .compare{display:grid;grid-template-columns:1fr auto 1fr;gap:14px;align-items:center;}
+  .compare .col{background:var(--panel2);border:1px solid var(--border-soft);border-radius:8px;padding:15px;}
+  .compare .col h4{margin:0 0 10px;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);}
+  .compare .arrow{color:var(--amber);font-size:20px;text-align:center;opacity:.7;}
+  .compare .r{display:flex;justify-content:space-between;font-size:12.5px;padding:5px 0;font-family:var(--mono);}
+  .compare .r span:first-child{font-family:var(--sans);color:var(--muted);}
+  @media (max-width:760px){.compare{grid-template-columns:1fr;}.compare .arrow{transform:rotate(90deg);}}
+
+  /* Foreclosure */
+  .fc-result{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:14px;}
+  @media (max-width:520px){.fc-result{grid-template-columns:1fr;}}
+
+  /* Table */
+  .table-scroll{max-height:420px;overflow-y:auto;border:1px solid var(--border-soft);border-radius:8px;}
+  table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12px;}
+  thead th{position:sticky;top:0;background:#161a29;color:var(--muted);font-weight:600;text-align:right;
+    padding:10px 12px;font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;border-bottom:1px solid var(--border);}
+  thead th:first-child, tbody td:first-child{text-align:left;}
+  tbody td{text-align:right;padding:8px 12px;border-bottom:1px solid var(--border-soft);color:var(--text);
+    font-variant-numeric:tabular-nums;}
+  tbody tr:nth-child(even){background:rgba(255,255,255,.014);}
+  tbody tr:hover{background:var(--amber-glow);}
+  tbody tr.pp-row-hl{background:var(--green-glow);}
+  tbody tr.pp-row-hl:hover{background:var(--green-glow);filter:brightness(1.3);}
+  tbody tr.pp-row-hl td{color:var(--green);}
+  .table-toggle{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
+
+  .footnote{font-size:11px;color:var(--muted2);margin-top:10px;line-height:1.65;}
+
+  /* Section enable switch */
+  .panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px;}
+  .panel-head .panel-title{margin:0;}
+  .switch{position:relative;display:inline-block;width:40px;height:22px;flex:none;}
+  .switch input{opacity:0;width:0;height:0;}
+  .switch .slider{position:absolute;cursor:pointer;inset:0;background:var(--panel2);border:1px solid var(--border);
+    border-radius:22px;transition:.2s;}
+  .switch .slider:before{content:"";position:absolute;height:16px;width:16px;left:2px;top:2px;
+    background:var(--muted);border-radius:50%;transition:.2s;}
+  .switch input:checked + .slider{background:var(--amber-dim);border-color:var(--amber);
+    box-shadow:0 0 10px -2px rgba(245,185,66,.5);}
+  .switch input:checked + .slider:before{transform:translateX(18px);background:var(--amber);}
+  .switch-label{font-size:11px;color:var(--muted);letter-spacing:.04em;margin-left:8px;}
+  .switch-wrap{display:flex;align-items:center;}
+  .section-body.disabled{opacity:.32;pointer-events:none;filter:grayscale(.6);}
+  .section-off-note{font-size:11.5px;color:var(--muted2);font-style:italic;font-weight:400;text-transform:none;
+    letter-spacing:0;}
+
+  /* Remaining snapshot */
+  .snap-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:14px;}
+  @media (max-width:700px){.snap-grid{grid-template-columns:1fr 1fr;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="header">
+    <div>
+      <h1>Loan <span class="grad">Instrument</span> Panel</h1>
+      <div class="sub">Car &amp; home loan EMI calculator — offline, runs entirely in this file</div>
+    </div>
+    <div class="badge">reducing balance</div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab-btn active" id="tabBtnCar" data-tab="car">Car Loan</button>
+    <button class="tab-btn" id="tabBtnHome" data-tab="home">Home Loan</button>
+  </div>
+
+  <!-- ============ CAR LOAN TAB ============ -->
+  <div class="tab-content active" id="tab-car">
+
+    <div class="panel">
+      <div class="panel-title"><span class="dot"></span>Loan setup</div>
+      <div class="grid">
+        <div>
+          <div class="field">
+            <label>On-road price of car <span class="val" id="car_v-price">₹0</span></label>
+            <input type="number" id="car_price" value="1200000" step="1000">
+          </div>
+          <div class="field">
+            <label>Down payment <span class="val" id="car_v-dp">₹0</span></label>
+            <div class="row2">
+              <input type="number" id="car_dpAmount" value="240000" step="1000">
+              <input type="number" id="car_dpPercent" value="20" step="0.5">
+            </div>
+          </div>
+          <div class="field" style="margin-top:-6px">
+            <div class="toggle-group">
+              <button id="car_dpModeAmt" class="active">₹ amount</button>
+              <button id="car_dpModePct">% of price</button>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="field">
+            <label>Loan amount (principal) <span class="val" id="car_v-loan">₹0</span></label>
+            <input type="number" id="car_loanAmount" readonly style="opacity:.7">
+          </div>
+          <div class="field">
+            <label>Interest rate, per annum <span class="val" id="car_v-rate">0%</span></label>
+            <input type="number" id="car_rate" value="9.5" step="0.05">
+          </div>
+          <div class="field">
+            <label>Tenure <span class="val" id="car_v-tenure">0 months</span></label>
+            <div class="row2">
+              <input type="number" id="car_tenureYears" value="5" step="1" min="0">
+              <input type="number" id="car_tenureMonths" value="0" step="1" min="0" max="11">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title"><span class="dot"></span>EMI &amp; loan summary</div>
+      <div class="readout-row">
+        <div>
+          <div class="odometer">
+            <div class="lbl">Monthly EMI</div>
+            <div class="num" id="car_emiDisplay">₹ 0</div>
+          </div>
+          <div class="metrics" style="margin-top:12px;">
+            <div class="metric"><div class="lbl">Total interest payable</div><div class="v amber" id="car_m-interest">—</div></div>
+            <div class="metric"><div class="lbl">Total amount payable</div><div class="v" id="car_m-total">—</div></div>
+            <div class="metric"><div class="lbl">Loan tenure (actual)</div><div class="v" id="car_m-tenure">—</div></div>
+            <div class="metric"><div class="lbl">Interest / principal ratio</div><div class="v" id="car_m-ratio">—</div></div>
+          </div>
+        </div>
+        <div class="gauge-wrap">
+          <svg width="220" height="140" viewBox="0 0 220 140">
+            <path d="M20,120 A90,90 0 0,1 200,120" fill="none" stroke="#1c2226" stroke-width="14" stroke-linecap="round"/>
+            <path id="car_gaugeFill" d="M20,120 A90,90 0 0,1 200,120" fill="none" stroke="#f5b942" stroke-width="14"
+                  stroke-linecap="round" stroke-dasharray="0 283" style="transition:stroke-dasharray .4s ease"/>
+            <text x="110" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="26" fill="#f5b942" font-weight="700" id="car_gaugeText">0%</text>
+          </svg>
+          <div class="gauge-caption">principal paid off today</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title g"><span class="dot"></span>Part-payment planner <span class="section-off-note" id="car_ppOffNote">(optional — off)</span></div>
+        <div class="switch-wrap">
+          <label class="switch"><input type="checkbox" id="car_ppEnable"><span class="slider"></span></label>
+          <span class="switch-label">Enable</span>
+        </div>
+      </div>
+      <div class="section-body disabled" id="car_ppBody">
+        <div class="field" style="max-width:320px;">
+          <label>When a part-payment lands, the loan should…</label>
+          <div class="toggle-group">
+            <button id="car_stratTenure" class="active">Reduce tenure</button>
+            <button id="car_stratEmi">Reduce EMI</button>
+          </div>
+        </div>
+        <div class="pp-row">
+          <div class="field" style="margin:0"><label>Month number</label><input type="number" id="car_ppMonth" min="1" value="12"></div>
+          <div class="field" style="margin:0"><label>Amount (₹)</label><input type="number" id="car_ppAmount" step="1000" value="100000"></div>
+          <button class="btn" id="car_ppAdd">Add</button>
+        </div>
+        <div class="pp-list" id="car_ppList"></div>
+        <div class="compare" style="margin-top:18px;">
+          <div class="col">
+            <h4>Without part-payment</h4>
+            <div class="r"><span>Total interest</span><span id="car_cmp-base-int">—</span></div>
+            <div class="r"><span>Tenure</span><span id="car_cmp-base-ten">—</span></div>
+          </div>
+          <div class="arrow">→</div>
+          <div class="col">
+            <h4>With part-payment</h4>
+            <div class="r"><span>Total interest</span><span id="car_cmp-pp-int">—</span></div>
+            <div class="r"><span>Tenure</span><span id="car_cmp-pp-ten">—</span></div>
+          </div>
+        </div>
+        <div class="metrics" style="margin-top:12px;grid-template-columns:1fr 1fr;">
+          <div class="metric"><div class="lbl">Interest saved</div><div class="v green" id="car_cmp-saved-int">—</div></div>
+          <div class="metric"><div class="lbl">Tenure shortened by</div><div class="v green" id="car_cmp-saved-ten">—</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title r"><span class="dot"></span>Foreclosure / full closure calculator <span class="section-off-note" id="car_fcOffNote">(optional — off)</span></div>
+        <div class="switch-wrap">
+          <label class="switch"><input type="checkbox" id="car_fcEnable"><span class="slider"></span></label>
+          <span class="switch-label">Enable</span>
+        </div>
+      </div>
+      <div class="section-body disabled" id="car_fcBody">
+        <div class="field">
+          <label>Close the loan at end of month <span class="val" id="car_v-fcMonth">1</span></label>
+          <input type="range" id="car_fcMonth" min="1" value="1">
+        </div>
+        <div class="field" style="max-width:260px;">
+          <label>Foreclosure charge <span class="val" id="car_v-fcPct">2%</span> of outstanding principal</label>
+          <input type="range" id="car_fcPct" min="0" max="6" step="0.25" value="2">
+        </div>
+        <div class="fc-result">
+          <div class="metric"><div class="lbl">Outstanding principal at that point</div><div class="v" id="car_fc-outstanding">—</div></div>
+          <div class="metric"><div class="lbl">Foreclosure charge</div><div class="v red" id="car_fc-charge">—</div></div>
+          <div class="metric"><div class="lbl">Total payoff amount</div><div class="v amber" id="car_fc-total">—</div></div>
+          <div class="metric"><div class="lbl">Interest avoided by closing now</div><div class="v green" id="car_fc-savedint">—</div></div>
+        </div>
+        <div class="footnote">Foreclosure charges vary by lender — most Indian banks/NBFCs waive charges on floating-rate car loans to individuals; fixed-rate loans often carry 2–5%. Confirm your loan's actual foreclosure clause before relying on this figure.</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title"><span class="dot"></span>Remaining schedule snapshot</div>
+      <div class="field">
+        <label>Show remaining balance as of month <span class="val" id="car_v-snapMonth">0</span> (0 = loan not started yet)</label>
+        <input type="range" id="car_snapMonth" min="0" value="0">
+      </div>
+      <div class="snap-grid">
+        <div class="metric"><div class="lbl">EMIs paid so far</div><div class="v" id="car_snap-paid">—</div></div>
+        <div class="metric"><div class="lbl">EMIs remaining</div><div class="v amber" id="car_snap-remaining-count">—</div></div>
+        <div class="metric"><div class="lbl">Months left to close loan</div><div class="v amber" id="car_snap-months-left">—</div></div>
+        <div class="metric"><div class="lbl">Outstanding principal</div><div class="v" id="car_snap-principal">—</div></div>
+        <div class="metric"><div class="lbl">Interest yet to be paid</div><div class="v red" id="car_snap-interest-left">—</div></div>
+        <div class="metric"><div class="lbl">Total amount yet to be paid</div><div class="v amber" id="car_snap-total-left">—</div></div>
+      </div>
+      <div class="footnote" id="car_snapNote"></div>
+    </div>
+
+    <div class="panel">
+      <div class="table-toggle">
+        <div class="panel-title" style="margin:0"><span class="dot"></span>Amortization schedule</div>
+        <button class="btn ghost" id="car_toggleSchedule">Show full schedule</button>
+      </div>
+      <div class="table-scroll" id="car_tableScroll" style="display:none;">
+        <table>
+          <thead><tr><th>Month</th><th>Opening bal.</th><th>EMI</th><th>Interest</th><th>Principal</th><th>Part-pay</th><th>Closing bal.</th></tr></thead>
+          <tbody id="car_scheduleBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ============ HOME LOAN TAB ============ -->
+  <div class="tab-content" id="tab-home">
+
+    <div class="panel">
+      <div class="panel-title"><span class="dot"></span>Loan setup</div>
+      <div class="grid">
+        <div>
+          <div class="field">
+            <label>Property price / agreement value <span class="val" id="home_v-price">₹0</span></label>
+            <input type="number" id="home_price" value="7500000" step="10000">
+          </div>
+          <div class="field">
+            <label>Down payment <span class="val" id="home_v-dp">₹0</span></label>
+            <div class="row2">
+              <input type="number" id="home_dpAmount" value="1500000" step="10000">
+              <input type="number" id="home_dpPercent" value="20" step="0.5">
+            </div>
+          </div>
+          <div class="field" style="margin-top:-6px">
+            <div class="toggle-group">
+              <button id="home_dpModeAmt" class="active">₹ amount</button>
+              <button id="home_dpModePct">% of price</button>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="field">
+            <label>Loan amount (principal) <span class="val" id="home_v-loan">₹0</span></label>
+            <input type="number" id="home_loanAmount" readonly style="opacity:.7">
+          </div>
+          <div class="field">
+            <label>Interest rate, per annum <span class="val" id="home_v-rate">0%</span></label>
+            <input type="number" id="home_rate" value="8.5" step="0.05">
+          </div>
+          <div class="field">
+            <label>Tenure <span class="val" id="home_v-tenure">0 months</span></label>
+            <div class="row2">
+              <input type="number" id="home_tenureYears" value="20" step="1" min="0">
+              <input type="number" id="home_tenureMonths" value="0" step="1" min="0" max="11">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title"><span class="dot"></span>EMI &amp; loan summary</div>
+      <div class="readout-row">
+        <div>
+          <div class="odometer">
+            <div class="lbl">Monthly EMI</div>
+            <div class="num" id="home_emiDisplay">₹ 0</div>
+          </div>
+          <div class="metrics" style="margin-top:12px;">
+            <div class="metric"><div class="lbl">Total interest payable</div><div class="v amber" id="home_m-interest">—</div></div>
+            <div class="metric"><div class="lbl">Total amount payable</div><div class="v" id="home_m-total">—</div></div>
+            <div class="metric"><div class="lbl">Loan tenure (actual)</div><div class="v" id="home_m-tenure">—</div></div>
+            <div class="metric"><div class="lbl">Interest / principal ratio</div><div class="v" id="home_m-ratio">—</div></div>
+          </div>
+        </div>
+        <div class="gauge-wrap">
+          <svg width="220" height="140" viewBox="0 0 220 140">
+            <path d="M20,120 A90,90 0 0,1 200,120" fill="none" stroke="#1c2226" stroke-width="14" stroke-linecap="round"/>
+            <path id="home_gaugeFill" d="M20,120 A90,90 0 0,1 200,120" fill="none" stroke="#f5b942" stroke-width="14"
+                  stroke-linecap="round" stroke-dasharray="0 283" style="transition:stroke-dasharray .4s ease"/>
+            <text x="110" y="112" text-anchor="middle" font-family="ui-monospace,monospace" font-size="26" fill="#f5b942" font-weight="700" id="home_gaugeText">0%</text>
+          </svg>
+          <div class="gauge-caption">principal paid off today</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title g"><span class="dot"></span>Part-payment planner <span class="section-off-note" id="home_ppOffNote">(optional — off)</span></div>
+        <div class="switch-wrap">
+          <label class="switch"><input type="checkbox" id="home_ppEnable"><span class="slider"></span></label>
+          <span class="switch-label">Enable</span>
+        </div>
+      </div>
+      <div class="section-body disabled" id="home_ppBody">
+        <div class="field" style="max-width:320px;">
+          <label>When a part-payment lands, the loan should…</label>
+          <div class="toggle-group">
+            <button id="home_stratTenure" class="active">Reduce tenure</button>
+            <button id="home_stratEmi">Reduce EMI</button>
+          </div>
+        </div>
+        <div class="pp-row">
+          <div class="field" style="margin:0"><label>Month number</label><input type="number" id="home_ppMonth" min="1" value="24"></div>
+          <div class="field" style="margin:0"><label>Amount (₹)</label><input type="number" id="home_ppAmount" step="1000" value="200000"></div>
+          <button class="btn" id="home_ppAdd">Add</button>
+        </div>
+        <div class="pp-list" id="home_ppList"></div>
+        <div class="compare" style="margin-top:18px;">
+          <div class="col">
+            <h4>Without part-payment</h4>
+            <div class="r"><span>Total interest</span><span id="home_cmp-base-int">—</span></div>
+            <div class="r"><span>Tenure</span><span id="home_cmp-base-ten">—</span></div>
+          </div>
+          <div class="arrow">→</div>
+          <div class="col">
+            <h4>With part-payment</h4>
+            <div class="r"><span>Total interest</span><span id="home_cmp-pp-int">—</span></div>
+            <div class="r"><span>Tenure</span><span id="home_cmp-pp-ten">—</span></div>
+          </div>
+        </div>
+        <div class="metrics" style="margin-top:12px;grid-template-columns:1fr 1fr;">
+          <div class="metric"><div class="lbl">Interest saved</div><div class="v green" id="home_cmp-saved-int">—</div></div>
+          <div class="metric"><div class="lbl">Tenure shortened by</div><div class="v green" id="home_cmp-saved-ten">—</div></div>
+        </div>
+        <div class="footnote">Under RBI rules, floating-rate home loans to individuals can carry no prepayment or part-payment penalty from any lender — worth checking your sanction letter confirms this before assuming a fixed-rate deal will be as flexible.</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title r"><span class="dot"></span>Foreclosure / full closure calculator <span class="section-off-note" id="home_fcOffNote">(optional — off)</span></div>
+        <div class="switch-wrap">
+          <label class="switch"><input type="checkbox" id="home_fcEnable"><span class="slider"></span></label>
+          <span class="switch-label">Enable</span>
+        </div>
+      </div>
+      <div class="section-body disabled" id="home_fcBody">
+        <div class="field">
+          <label>Close the loan at end of month <span class="val" id="home_v-fcMonth">1</span></label>
+          <input type="range" id="home_fcMonth" min="1" value="1">
+        </div>
+        <div class="field" style="max-width:260px;">
+          <label>Foreclosure charge <span class="val" id="home_v-fcPct">0%</span> of outstanding principal</label>
+          <input type="range" id="home_fcPct" min="0" max="6" step="0.25" value="0">
+        </div>
+        <div class="fc-result">
+          <div class="metric"><div class="lbl">Outstanding principal at that point</div><div class="v" id="home_fc-outstanding">—</div></div>
+          <div class="metric"><div class="lbl">Foreclosure charge</div><div class="v red" id="home_fc-charge">—</div></div>
+          <div class="metric"><div class="lbl">Total payoff amount</div><div class="v amber" id="home_fc-total">—</div></div>
+          <div class="metric"><div class="lbl">Interest avoided by closing now</div><div class="v green" id="home_fc-savedint">—</div></div>
+        </div>
+        <div class="footnote">Foreclosure charge is set to 0% by default because RBI mandates no prepayment penalty on floating-rate home loans to individual borrowers. Adjust the slider if yours is a fixed-rate loan or a business/non-individual loan, where charges (often 2–4%) can still apply.</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title"><span class="dot"></span>Remaining schedule snapshot</div>
+      <div class="field">
+        <label>Show remaining balance as of month <span class="val" id="home_v-snapMonth">0</span> (0 = loan not started yet)</label>
+        <input type="range" id="home_snapMonth" min="0" value="0">
+      </div>
+      <div class="snap-grid">
+        <div class="metric"><div class="lbl">EMIs paid so far</div><div class="v" id="home_snap-paid">—</div></div>
+        <div class="metric"><div class="lbl">EMIs remaining</div><div class="v amber" id="home_snap-remaining-count">—</div></div>
+        <div class="metric"><div class="lbl">Months left to close loan</div><div class="v amber" id="home_snap-months-left">—</div></div>
+        <div class="metric"><div class="lbl">Outstanding principal</div><div class="v" id="home_snap-principal">—</div></div>
+        <div class="metric"><div class="lbl">Interest yet to be paid</div><div class="v red" id="home_snap-interest-left">—</div></div>
+        <div class="metric"><div class="lbl">Total amount yet to be paid</div><div class="v amber" id="home_snap-total-left">—</div></div>
+      </div>
+      <div class="footnote" id="home_snapNote"></div>
+    </div>
+
+    <div class="panel">
+      <div class="table-toggle">
+        <div class="panel-title" style="margin:0"><span class="dot"></span>Amortization schedule</div>
+        <button class="btn ghost" id="home_toggleSchedule">Show full schedule</button>
+      </div>
+      <div class="table-scroll" id="home_tableScroll" style="display:none;">
+        <table>
+          <thead><tr><th>Month</th><th>Opening bal.</th><th>EMI</th><th>Interest</th><th>Principal</th><th>Part-pay</th><th>Closing bal.</th></tr></thead>
+          <tbody id="home_scheduleBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="footnote" style="text-align:center;margin-top:8px;">
+    All figures are indicative, reducing-balance monthly compounding. Save this file locally — it needs no internet connection to run.
+  </div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  // ---------- shared pure helpers ----------
+  function fmtINR(n, decimals){
+    if(!isFinite(n)) n = 0;
+    n = Math.round(n * (decimals?100:1)) / (decimals?100:1);
+    var neg = n < 0; n = Math.abs(n);
+    var parts = n.toFixed(decimals?2:0).split(".");
+    var intPart = parts[0];
+    var last3 = intPart.slice(-3);
+    var rest = intPart.slice(0,-3);
+    if(rest !== "") last3 = "," + last3;
+    var formatted = rest.replace(/\B(?=(\d{2})+(?!\d))/g, ",") + last3;
+    return (neg?"-":"") + "₹" + formatted + (decimals? "."+parts[1] : "");
+  }
+  function monthsToYM(m){
+    var y = Math.floor(m/12), mo = m%12;
+    var out = [];
+    if(y>0) out.push(y + (y===1?" yr":" yrs"));
+    if(mo>0 || y===0) out.push(mo + (mo===1?" mo":" mos"));
+    return out.join(" ");
+  }
+  function calcEMI(P, r, n){
+    if(n<=0) return 0;
+    if(r===0) return P/n;
+    var f = Math.pow(1+r, n);
+    return P * r * f / (f - 1);
+  }
+  function generateSchedule(principal, annualRatePct, tenureMonths, payments, strat){
+    var r = annualRatePct/12/100;
+    var emi = calcEMI(principal, r, tenureMonths);
+    var initialEmi = emi;
+    var balance = principal;
+    var schedule = [];
+    var month = 0;
+    var maxMonths = Math.max(tenureMonths*3, 12) + 24;
+    var ppMap = {};
+    payments.forEach(function(p){ ppMap[p.month] = (ppMap[p.month]||0) + p.amount; });
+
+    while(balance > 0.5 && month < maxMonths){
+      month++;
+      var opening = balance;
+      var interest = balance * r;
+      var principalComp = emi - interest;
+      if(principalComp < 0) principalComp = 0;
+      if(principalComp > balance) principalComp = balance;
+      var emiPaid = principalComp + interest;
+      balance -= principalComp;
+
+      var partAmt = 0;
+      if(ppMap[month]){
+        partAmt = Math.min(ppMap[month], balance);
+        balance -= partAmt;
+        if(balance > 0.5){
+          if(strat === "emi"){
+            var remainingMonths = tenureMonths - month;
+            if(remainingMonths > 0){
+              emi = calcEMI(balance, r, remainingMonths);
+            }
+          }
+        }
+      }
+
+      schedule.push({
+        month: month, opening: opening, emi: emiPaid, interest: interest,
+        principal: principalComp, partPayment: partAmt, closing: Math.max(balance,0)
+      });
+      if(balance <= 0.5) break;
+    }
+
+    var totalInterest = schedule.reduce(function(s,r){return s+r.interest;},0);
+    var totalPaid = schedule.reduce(function(s,r){return s+r.emi+r.partPayment;},0);
+
+    return {
+      schedule: schedule, initialEmi: initialEmi, totalInterest: totalInterest,
+      totalPaid: totalPaid, actualMonths: schedule.length
+    };
+  }
+
+  // ---------- tabs ----------
+  var tabBtns = document.querySelectorAll(".tab-btn");
+  tabBtns.forEach(function(btn){
+    btn.addEventListener("click", function(){
+      tabBtns.forEach(function(b){ b.classList.remove("active"); });
+      document.querySelectorAll(".tab-content").forEach(function(c){ c.classList.remove("active"); });
+      btn.classList.add("active");
+      document.getElementById("tab-"+btn.dataset.tab).classList.add("active");
+    });
+  });
+
+  // ---------- factory: one instance per loan type ----------
+  function initCalculator(prefix){
+    function g(suffix){ return document.getElementById(prefix+suffix); }
+
+    var partPayments = [];
+    var strategy = "tenure";
+    var dpMode = "amount";
+    var ppEnabled = false, fcEnabled = false;
+    var lastResult = null, lastBaseResult = null;
+
+    function getPrice(){ return Math.max(0, parseFloat(g("price").value)||0); }
+    function getRate(){ return Math.max(0, parseFloat(g("rate").value)||0); }
+    function getTenureMonths(){
+      var y = Math.max(0, parseInt(g("tenureYears").value)||0);
+      var m = Math.max(0, Math.min(11, parseInt(g("tenureMonths").value)||0));
+      return y*12+m;
+    }
+    function getDownpayment(){
+      var price = getPrice();
+      if(dpMode === "amount"){
+        return Math.max(0, Math.min(price, parseFloat(g("dpAmount").value)||0));
+      } else {
+        var pct = Math.max(0, Math.min(100, parseFloat(g("dpPercent").value)||0));
+        return price * pct/100;
+      }
+    }
+    function syncDpFields(){
+      var price = getPrice();
+      var dp = getDownpayment();
+      if(dpMode === "amount"){
+        g("dpPercent").value = price>0 ? (dp/price*100).toFixed(2) : 0;
+      } else {
+        g("dpAmount").value = Math.round(dp);
+      }
+    }
+
+    function setGauge(pct){
+      pct = Math.max(0, Math.min(100, pct));
+      var circumference = 283;
+      var fillLen = circumference * pct/100;
+      g("gaugeFill").setAttribute("stroke-dasharray", fillLen.toFixed(1) + " " + circumference);
+      g("gaugeText").textContent = Math.round(pct) + "%";
+      var color = pct < 34 ? "#ff6b6b" : pct < 67 ? "#f5b942" : "#2dd4bf";
+      g("gaugeFill").setAttribute("stroke", color);
+      g("gaugeText").setAttribute("fill", color);
+    }
+
+    function recompute(){
+      var price = getPrice();
+      var dp = getDownpayment();
+      var loan = Math.max(0, price - dp);
+      var rate = getRate();
+      var tenureMonths = getTenureMonths();
+
+      g("loanAmount").value = Math.round(loan);
+      g("v-price").textContent = fmtINR(price);
+      g("v-dp").textContent = fmtINR(dp);
+      g("v-loan").textContent = fmtINR(loan);
+      g("v-rate").textContent = rate + "% p.a.";
+      g("v-tenure").textContent = tenureMonths + " months (" + monthsToYM(tenureMonths) + ")";
+
+      if(loan <= 0 || tenureMonths <= 0){
+        g("emiDisplay").innerHTML = "₹ 0";
+        return;
+      }
+
+      var base = generateSchedule(loan, rate, tenureMonths, [], "tenure");
+      var activePayments = ppEnabled ? partPayments : [];
+      var withPP = generateSchedule(loan, rate, tenureMonths, activePayments, strategy);
+      lastResult = withPP; lastBaseResult = base;
+
+      g("emiDisplay").innerHTML = fmtINR(Math.round(withPP.initialEmi)) + " <small>/ month</small>";
+      g("m-interest").textContent = fmtINR(withPP.totalInterest);
+      g("m-total").textContent = fmtINR(withPP.totalPaid);
+      g("m-tenure").textContent = withPP.actualMonths + " mo (" + monthsToYM(withPP.actualMonths) + ")";
+      g("m-ratio").textContent = loan>0 ? (withPP.totalInterest/loan*100).toFixed(1)+"%" : "—";
+
+      g("cmp-base-int").textContent = fmtINR(base.totalInterest);
+      g("cmp-base-ten").textContent = base.actualMonths + " mo";
+      g("cmp-pp-int").textContent = fmtINR(withPP.totalInterest);
+      g("cmp-pp-ten").textContent = withPP.actualMonths + " mo";
+      g("cmp-saved-int").textContent = fmtINR(base.totalInterest - withPP.totalInterest);
+      g("cmp-saved-ten").textContent = (base.actualMonths - withPP.actualMonths) + " months";
+
+      updateForeclosure();
+      updateSnapshot();
+      renderPPList();
+      renderSchedule();
+    }
+
+    function updateForeclosure(){
+      if(!lastResult) return;
+      var sched = lastResult.schedule;
+      var maxM = sched.length;
+      g("fcMonth").max = maxM;
+      if(parseInt(g("fcMonth").value) > maxM) g("fcMonth").value = maxM;
+      var m = Math.max(1, Math.min(maxM, parseInt(g("fcMonth").value)||1));
+      g("v-fcMonth").textContent = m + " (" + monthsToYM(m) + ")";
+
+      var row = sched[m-1];
+      var outstanding = row.closing;
+      var pct = parseFloat(g("fcPct").value)||0;
+      g("v-fcPct").textContent = pct + "%";
+      var charge = outstanding * pct/100;
+      var total = outstanding + charge;
+
+      var remainingInterest = 0;
+      for(var i=m;i<sched.length;i++){ remainingInterest += sched[i].interest; }
+
+      g("fc-outstanding").textContent = fmtINR(outstanding);
+      g("fc-charge").textContent = fmtINR(charge);
+      g("fc-total").textContent = fmtINR(total);
+      g("fc-savedint").textContent = fmtINR(remainingInterest);
+
+      var principal = parseFloat(g("loanAmount").value)||0;
+      var paidOffPct = principal>0 ? (1 - outstanding/principal)*100 : 0;
+      setGauge(paidOffPct);
+    }
+
+    function updateSnapshot(){
+      if(!lastResult) return;
+      var sched = lastResult.schedule;
+      var maxM = sched.length;
+      g("snapMonth").max = maxM;
+      if(parseInt(g("snapMonth").value) > maxM) g("snapMonth").value = maxM;
+      var m = Math.max(0, Math.min(maxM, parseInt(g("snapMonth").value)||0));
+      g("v-snapMonth").textContent = m;
+
+      var paidSoFar = m;
+      var remainingCount = maxM - m;
+      var principal = parseFloat(g("loanAmount").value)||0;
+      var outstandingPrincipal = m===0 ? principal : sched[m-1].closing;
+
+      var interestLeft = 0, emiTotalLeft = 0, partLeft = 0;
+      for(var i=m;i<sched.length;i++){
+        interestLeft += sched[i].interest;
+        emiTotalLeft += sched[i].emi;
+        partLeft += sched[i].partPayment;
+      }
+      var totalLeft = emiTotalLeft + partLeft;
+
+      g("snap-paid").textContent = paidSoFar + " of " + maxM;
+      g("snap-remaining-count").textContent = remainingCount + " EMIs";
+      g("snap-months-left").textContent = remainingCount + " mo (" + monthsToYM(remainingCount) + ")";
+      g("snap-principal").textContent = fmtINR(outstandingPrincipal);
+      g("snap-interest-left").textContent = fmtINR(interestLeft);
+      g("snap-total-left").textContent = fmtINR(totalLeft);
+
+      g("snapNote").textContent = ppEnabled && partPayments.length>0
+        ? "Reflects your part-payment plan (\"" + (strategy==="tenure"?"reduce tenure":"reduce EMI") + "\" strategy) — figures update live as you add or remove part-payments above."
+        : "Part-payment planner is off, so this is the plain original schedule. Turn it on above to see how prepayments change what's left.";
+    }
+
+    function renderPPList(){
+      g("ppList").innerHTML = "";
+      if(partPayments.length===0){
+        g("ppList").innerHTML = '<div class="empty-note">No part-payments added yet — the loan runs its full original tenure.</div>';
+        return;
+      }
+      partPayments.slice().sort(function(a,b){return a.month-b.month;}).forEach(function(p){
+        var div = document.createElement("div");
+        div.className = "pp-item";
+        div.innerHTML = '<span class="l">Month '+p.month+' — '+fmtINR(p.amount)+
+          '<span class="tag">('+monthsToYM(p.month)+' in)</span></span>';
+        var btn = document.createElement("button");
+        btn.textContent = "✕";
+        btn.onclick = function(){
+          partPayments = partPayments.filter(function(x){ return x!==p; });
+          recompute();
+        };
+        div.appendChild(btn);
+        g("ppList").appendChild(div);
+      });
+    }
+
+    function renderSchedule(){
+      if(!lastResult) return;
+      var body = g("scheduleBody");
+      body.innerHTML = "";
+      lastResult.schedule.forEach(function(row){
+        var tr = document.createElement("tr");
+        if(row.partPayment > 0) tr.className = "pp-row-hl";
+        tr.innerHTML = "<td>"+row.month+"</td>"+
+          "<td>"+fmtINR(row.opening)+"</td>"+
+          "<td>"+fmtINR(row.emi)+"</td>"+
+          "<td>"+fmtINR(row.interest)+"</td>"+
+          "<td>"+fmtINR(row.principal)+"</td>"+
+          "<td>"+(row.partPayment>0?fmtINR(row.partPayment):"—")+"</td>"+
+          "<td>"+fmtINR(row.closing)+"</td>";
+        body.appendChild(tr);
+      });
+    }
+
+    // ---------- event wiring ----------
+    ["price","rate","tenureYears","tenureMonths"].forEach(function(suffix){
+      g(suffix).addEventListener("input", function(){ syncDpFields(); recompute(); });
+    });
+    g("dpAmount").addEventListener("input", function(){ dpMode="amount"; recompute(); syncDpFields(); });
+    g("dpPercent").addEventListener("input", function(){ dpMode="percent"; recompute(); syncDpFields(); });
+
+    g("dpModeAmt").addEventListener("click", function(){
+      dpMode="amount"; g("dpModeAmt").classList.add("active"); g("dpModePct").classList.remove("active"); recompute();
+    });
+    g("dpModePct").addEventListener("click", function(){
+      dpMode="percent"; g("dpModePct").classList.add("active"); g("dpModeAmt").classList.remove("active"); recompute();
+    });
+
+    g("stratTenure").addEventListener("click", function(){
+      strategy="tenure"; g("stratTenure").classList.add("active"); g("stratEmi").classList.remove("active"); recompute();
+    });
+    g("stratEmi").addEventListener("click", function(){
+      strategy="emi"; g("stratEmi").classList.add("active"); g("stratTenure").classList.remove("active"); recompute();
+    });
+
+    g("ppAdd").addEventListener("click", function(){
+      var m = parseInt(g("ppMonth").value);
+      var a = parseFloat(g("ppAmount").value);
+      if(!m || m<1 || !a || a<=0) return;
+      partPayments.push({month:m, amount:a});
+      recompute();
+    });
+
+    g("fcMonth").addEventListener("input", updateForeclosure);
+    g("fcPct").addEventListener("input", updateForeclosure);
+    g("snapMonth").addEventListener("input", updateSnapshot);
+
+    g("ppEnable").addEventListener("change", function(){
+      ppEnabled = g("ppEnable").checked;
+      g("ppBody").classList.toggle("disabled", !ppEnabled);
+      g("ppOffNote").textContent = ppEnabled ? "" : "(optional — off)";
+      recompute();
+    });
+    g("fcEnable").addEventListener("change", function(){
+      fcEnabled = g("fcEnable").checked;
+      g("fcBody").classList.toggle("disabled", !fcEnabled);
+      g("fcOffNote").textContent = fcEnabled ? "" : "(optional — off)";
+    });
+
+    g("toggleSchedule").addEventListener("click", function(){
+      var scroll = g("tableScroll");
+      var showing = scroll.style.display !== "none";
+      scroll.style.display = showing ? "none" : "block";
+      g("toggleSchedule").textContent = showing ? "Show full schedule" : "Hide schedule";
+    });
+
+    // init
+    syncDpFields();
+    recompute();
+  }
+
+  initCalculator("car_");
+  initCalculator("home_");
+})();
+</script>
+</body>
+</html>
