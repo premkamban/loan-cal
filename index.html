@@ -186,6 +186,18 @@
   .table-toggle{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;}
 
   .footnote{font-size:11px;color:var(--muted2);margin-top:10px;line-height:1.65;}
+  .warn-note{font-size:11.5px;color:var(--red);margin-top:8px;background:var(--red-glow);
+    border:1px solid var(--red-dim);border-radius:6px;padding:8px 11px;display:none;}
+  .warn-note.show{display:block;}
+  .impact-table{margin-top:16px;}
+  .impact-table h4{margin:0 0 10px;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);}
+  .impact-table table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11.5px;}
+  .impact-table thead th{background:#161a29;color:var(--muted);font-weight:600;text-align:right;
+    padding:8px 10px;font-size:10px;letter-spacing:.05em;text-transform:uppercase;border-bottom:1px solid var(--border);}
+  .impact-table thead th:first-child, .impact-table tbody td:first-child{text-align:left;}
+  .impact-table tbody td{text-align:right;padding:7px 10px;border-bottom:1px solid var(--border-soft);color:var(--text);}
+  .impact-table tbody td.g{color:var(--green);}
+  .impact-table tbody tr:nth-child(even){background:rgba(255,255,255,.014);}
 
   /* Section enable switch */
   .panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;flex-wrap:wrap;gap:10px;}
@@ -267,6 +279,10 @@
               <input type="number" id="car_tenureMonths" value="0" step="1" min="0" max="11">
             </div>
           </div>
+          <div class="field">
+            <label>Lock-in period before prepayment/foreclosure allowed <span class="val" id="car_v-lockin">0 months</span></label>
+            <input type="number" id="car_lockinMonths" value="0" step="1" min="0">
+          </div>
         </div>
       </div>
     </div>
@@ -319,6 +335,7 @@
           <div class="field" style="margin:0"><label>Amount (₹)</label><input type="number" id="car_ppAmount" step="1000" value="100000"></div>
           <button class="btn" id="car_ppAdd">Add</button>
         </div>
+        <div class="warn-note" id="car_ppWarn"></div>
         <div class="pp-list" id="car_ppList"></div>
         <div class="compare" style="margin-top:18px;">
           <div class="col">
@@ -337,6 +354,16 @@
           <div class="metric"><div class="lbl">Interest saved</div><div class="v green" id="car_cmp-saved-int">—</div></div>
           <div class="metric"><div class="lbl">Tenure shortened by</div><div class="v green" id="car_cmp-saved-ten">—</div></div>
         </div>
+        <div class="impact-table">
+          <h4>Effect of each part-payment (applied in order)</h4>
+          <table>
+            <thead><tr>
+              <th>Month</th><th>Amount</th><th>Tenure before</th><th>Tenure after</th>
+              <th>Tenure saved</th><th>EMI before</th><th>EMI after</th>
+            </tr></thead>
+            <tbody id="car_ppImpactBody"></tbody>
+          </table>
+        </div>
       </div>
     </div>
 
@@ -353,6 +380,7 @@
           <label>Close the loan at end of month <span class="val" id="car_v-fcMonth">1</span></label>
           <input type="range" id="car_fcMonth" min="1" value="1">
         </div>
+        <div class="warn-note" id="car_fcWarn"></div>
         <div class="field" style="max-width:260px;">
           <label>Foreclosure charge <span class="val" id="car_v-fcPct">2%</span> of outstanding principal</label>
           <input type="range" id="car_fcPct" min="0" max="6" step="0.25" value="2">
@@ -364,6 +392,92 @@
           <div class="metric"><div class="lbl">Interest avoided by closing now</div><div class="v green" id="car_fc-savedint">—</div></div>
         </div>
         <div class="footnote">Foreclosure charges vary by lender — most Indian banks/NBFCs waive charges on floating-rate car loans to individuals; fixed-rate loans often carry 2–5%. Confirm your loan's actual foreclosure clause before relying on this figure.</div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-head">
+        <div class="panel-title g"><span class="dot"></span>Lease vs outright — should you take a company car lease? <span class="section-off-note" id="car_leaseOffNote">(optional — off)</span></div>
+        <div class="switch-wrap">
+          <label class="switch"><input type="checkbox" id="car_leaseEnable"><span class="slider"></span></label>
+          <span class="switch-label">Enable</span>
+        </div>
+      </div>
+      <div class="section-body disabled" id="car_leaseBody">
+        <div class="grid">
+          <div>
+            <div class="field">
+              <label>Comparison period <span class="val" id="car_v-leaseYears">3 yrs</span></label>
+              <input type="number" id="car_leaseYears" value="3" min="1" step="1">
+            </div>
+            <div class="field">
+              <label>Monthly lease rent quoted by leasing company <span class="val" id="car_v-leaseRent">₹0</span></label>
+              <input type="number" id="car_leaseRent" value="25000" step="500">
+            </div>
+            <div class="field">
+              <label>Buyout / residual value at lease end <span class="val" id="car_v-leaseBuyout">₹0</span></label>
+              <input type="number" id="car_leaseBuyout" value="150000" step="1000" data-auto="1">
+            </div>
+            <div class="field" style="margin-top:-6px">
+              <div class="toggle-group">
+                <button id="car_leaseMaintIncl" class="active">Insurance &amp; maint. included in lease</button>
+                <button id="car_leaseMaintSep">I pay separately</button>
+              </div>
+            </div>
+          </div>
+          <div>
+            <div class="field">
+              <label>Annual insurance &amp; maintenance cost <span class="val" id="car_v-leaseMaint">₹0</span></label>
+              <input type="number" id="car_leaseMaint" value="35000" step="1000">
+            </div>
+            <div class="field">
+              <label>Your income-tax slab rate <span class="val" id="car_v-leaseTax">30%</span></label>
+              <input type="number" id="car_leaseTaxSlab" value="30" step="1" min="0" max="45">
+            </div>
+            <div class="field">
+              <label>Engine capacity (sets tax-free perquisite limit)</label>
+              <div class="toggle-group">
+                <button id="car_leaseSmallEngine" class="active">≤ 1.6L</button>
+                <button id="car_leaseBigEngine">&gt; 1.6L</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>Expected resale value if you own it, after this period <span class="val" id="car_v-leaseResale">₹0</span></label>
+              <input type="number" id="car_leaseResale" value="450000" step="5000" data-auto="1">
+            </div>
+          </div>
+        </div>
+
+        <div class="compare" style="margin-top:18px;">
+          <div class="col">
+            <h4>Outright / bank loan</h4>
+            <div class="r"><span>Down payment</span><span id="car_lc-out-dp">—</span></div>
+            <div class="r"><span>Paid over period</span><span id="car_lc-out-paid">—</span></div>
+            <div class="r"><span>Loan still outstanding</span><span id="car_lc-out-bal">—</span></div>
+            <div class="r"><span>Insurance &amp; maintenance</span><span id="car_lc-out-maint">—</span></div>
+            <div class="r"><span>Tax benefit</span><span id="car_lc-out-tax">—</span></div>
+            <div class="r"><span>Resale value credited</span><span id="car_lc-out-resale">—</span></div>
+            <div class="r" style="border-top:1px solid var(--border-soft);margin-top:6px;padding-top:9px;font-weight:700;"><span>Net cost</span><span id="car_lc-out-net">—</span></div>
+          </div>
+          <div class="arrow">vs</div>
+          <div class="col">
+            <h4>Company lease</h4>
+            <div class="r"><span>Upfront</span><span>₹0</span></div>
+            <div class="r"><span>Lease rent over period</span><span id="car_lc-lease-paid">—</span></div>
+            <div class="r"><span>Buyout at lease end</span><span id="car_lc-lease-buyout">—</span></div>
+            <div class="r"><span>Insurance &amp; maintenance</span><span id="car_lc-lease-maint">—</span></div>
+            <div class="r"><span>Tax benefit</span><span id="car_lc-lease-tax">—</span></div>
+            <div class="r"><span>Resale value credited</span><span id="car_lc-lease-resale">—</span></div>
+            <div class="r" style="border-top:1px solid var(--border-soft);margin-top:6px;padding-top:9px;font-weight:700;"><span>Net cost</span><span id="car_lc-lease-net">—</span></div>
+          </div>
+        </div>
+
+        <div class="odometer" style="margin-top:18px;">
+          <div class="lbl">Verdict</div>
+          <div class="num" id="car_lc-verdict" style="font-size:clamp(15px,2.6vw,20px);">—</div>
+        </div>
+
+        <div class="footnote">Tax benefit assumes your employer offers a car-lease salary-restructuring benefit, where lease rent is deducted from CTC before tax and only a flat perquisite value (₹1,800/month for cars ≤1.6L, ₹2,400/month for bigger cars, per Income-Tax Rules) is added back as taxable income. A personal bank/dealer car loan gets no such tax benefit. Confirm your employer's actual lease policy — this is an estimate, not tax advice.</div>
       </div>
     </div>
 
@@ -440,6 +554,10 @@
               <input type="number" id="home_tenureMonths" value="0" step="1" min="0" max="11">
             </div>
           </div>
+          <div class="field">
+            <label>Lock-in period before prepayment/foreclosure allowed <span class="val" id="home_v-lockin">0 months</span></label>
+            <input type="number" id="home_lockinMonths" value="0" step="1" min="0">
+          </div>
         </div>
       </div>
     </div>
@@ -492,6 +610,7 @@
           <div class="field" style="margin:0"><label>Amount (₹)</label><input type="number" id="home_ppAmount" step="1000" value="200000"></div>
           <button class="btn" id="home_ppAdd">Add</button>
         </div>
+        <div class="warn-note" id="home_ppWarn"></div>
         <div class="pp-list" id="home_ppList"></div>
         <div class="compare" style="margin-top:18px;">
           <div class="col">
@@ -510,6 +629,16 @@
           <div class="metric"><div class="lbl">Interest saved</div><div class="v green" id="home_cmp-saved-int">—</div></div>
           <div class="metric"><div class="lbl">Tenure shortened by</div><div class="v green" id="home_cmp-saved-ten">—</div></div>
         </div>
+        <div class="impact-table">
+          <h4>Effect of each part-payment (applied in order)</h4>
+          <table>
+            <thead><tr>
+              <th>Month</th><th>Amount</th><th>Tenure before</th><th>Tenure after</th>
+              <th>Tenure saved</th><th>EMI before</th><th>EMI after</th>
+            </tr></thead>
+            <tbody id="home_ppImpactBody"></tbody>
+          </table>
+        </div>
         <div class="footnote">Under RBI rules, floating-rate home loans to individuals can carry no prepayment or part-payment penalty from any lender — worth checking your sanction letter confirms this before assuming a fixed-rate deal will be as flexible.</div>
       </div>
     </div>
@@ -527,6 +656,7 @@
           <label>Close the loan at end of month <span class="val" id="home_v-fcMonth">1</span></label>
           <input type="range" id="home_fcMonth" min="1" value="1">
         </div>
+        <div class="warn-note" id="home_fcWarn"></div>
         <div class="field" style="max-width:260px;">
           <label>Foreclosure charge <span class="val" id="home_v-fcPct">0%</span> of outstanding principal</label>
           <input type="range" id="home_fcPct" min="0" max="6" step="0.25" value="0">
@@ -672,7 +802,7 @@
   });
 
   // ---------- factory: one instance per loan type ----------
-  function initCalculator(prefix){
+  function initCalculator(prefix, onUpdate){
     function g(suffix){ return document.getElementById(prefix+suffix); }
 
     var partPayments = [];
@@ -687,6 +817,9 @@
       var y = Math.max(0, parseInt(g("tenureYears").value)||0);
       var m = Math.max(0, Math.min(11, parseInt(g("tenureMonths").value)||0));
       return y*12+m;
+    }
+    function getLockIn(){
+      return Math.max(0, parseInt(g("lockinMonths").value)||0);
     }
     function getDownpayment(){
       var price = getPrice();
@@ -731,9 +864,13 @@
       g("v-loan").textContent = fmtINR(loan);
       g("v-rate").textContent = rate + "% p.a.";
       g("v-tenure").textContent = tenureMonths + " months (" + monthsToYM(tenureMonths) + ")";
+      g("v-lockin").textContent = getLockIn()>0 ? (getLockIn() + " months (" + monthsToYM(getLockIn()) + ")") : "0 months (none)";
 
       if(loan <= 0 || tenureMonths <= 0){
         g("emiDisplay").innerHTML = "₹ 0";
+        if(typeof onUpdate === "function"){
+          onUpdate({price:price, dp:dp, loan:loan, rate:rate, tenureMonths:tenureMonths, base:null});
+        }
         return;
       }
 
@@ -741,6 +878,10 @@
       var activePayments = ppEnabled ? partPayments : [];
       var withPP = generateSchedule(loan, rate, tenureMonths, activePayments, strategy);
       lastResult = withPP; lastBaseResult = base;
+
+      if(typeof onUpdate === "function"){
+        onUpdate({price:price, dp:dp, loan:loan, rate:rate, tenureMonths:tenureMonths, base:base});
+      }
 
       g("emiDisplay").innerHTML = fmtINR(Math.round(withPP.initialEmi)) + " <small>/ month</small>";
       g("m-interest").textContent = fmtINR(withPP.totalInterest);
@@ -758,6 +899,7 @@
       updateForeclosure();
       updateSnapshot();
       renderPPList();
+      renderPPImpact(loan, rate, tenureMonths);
       renderSchedule();
     }
 
@@ -765,10 +907,24 @@
       if(!lastResult) return;
       var sched = lastResult.schedule;
       var maxM = sched.length;
+      var lockIn = getLockIn();
+      var minM = Math.min(Math.max(1, lockIn+1), maxM);
+      g("fcMonth").min = minM;
       g("fcMonth").max = maxM;
       if(parseInt(g("fcMonth").value) > maxM) g("fcMonth").value = maxM;
-      var m = Math.max(1, Math.min(maxM, parseInt(g("fcMonth").value)||1));
+      if(parseInt(g("fcMonth").value) < minM) g("fcMonth").value = minM;
+      var m = Math.max(minM, Math.min(maxM, parseInt(g("fcMonth").value)||minM));
       g("v-fcMonth").textContent = m + " (" + monthsToYM(m) + ")";
+
+      if(lockIn>0 && lockIn>=maxM){
+        g("fcWarn").textContent = "Lock-in period (" + lockIn + " mo) covers the entire loan tenure — foreclosure is never allowed under this setting.";
+        g("fcWarn").classList.add("show");
+      } else if(lockIn>0){
+        g("fcWarn").textContent = "Foreclosure locked until month " + (lockIn+1) + " — earlier closure is blocked by the " + lockIn + "-month lock-in.";
+        g("fcWarn").classList.add("show");
+      } else {
+        g("fcWarn").classList.remove("show");
+      }
 
       var row = sched[m-1];
       var outstanding = row.closing;
@@ -846,6 +1002,46 @@
       });
     }
 
+    function emiAt(schedule, month){
+      if(schedule.length===0) return 0;
+      var idx = Math.min(Math.max(month,1), schedule.length) - 1;
+      return schedule[idx].emi;
+    }
+
+    function renderPPImpact(loan, rate, tenureMonths){
+      var body = g("ppImpactBody");
+      body.innerHTML = "";
+      if(!ppEnabled || partPayments.length===0){
+        body.innerHTML = '<tr><td colspan="7" class="empty-note">Enable the planner and add a part-payment to see its effect on tenure and EMI.</td></tr>';
+        return;
+      }
+      var sorted = partPayments.slice().sort(function(a,b){ return a.month-b.month; });
+      for(var i=0;i<sorted.length;i++){
+        var priorPayments = sorted.slice(0,i);
+        var uptoPayments = sorted.slice(0,i+1);
+        var before = generateSchedule(loan, rate, tenureMonths, priorPayments, strategy);
+        var after = generateSchedule(loan, rate, tenureMonths, uptoPayments, strategy);
+        var thisMonth = sorted[i].month;
+
+        var tenureBefore = before.actualMonths;
+        var tenureAfter = after.actualMonths;
+        var tenureSaved = tenureBefore - tenureAfter;
+
+        var emiBefore = emiAt(before.schedule, thisMonth);
+        var emiAfter = thisMonth+1 > after.schedule.length ? 0 : emiAt(after.schedule, thisMonth+1);
+
+        var tr = document.createElement("tr");
+        tr.innerHTML = "<td>"+thisMonth+"</td>"+
+          "<td>"+fmtINR(sorted[i].amount)+"</td>"+
+          "<td>"+tenureBefore+" mo</td>"+
+          "<td>"+tenureAfter+" mo</td>"+
+          "<td class=\"g\">"+(tenureSaved>0 ? "-"+tenureSaved+" mo" : "0 mo")+"</td>"+
+          "<td>"+fmtINR(emiBefore)+"</td>"+
+          "<td class=\""+(emiAfter<emiBefore-0.5?"g":"")+"\">"+(emiAfter>0?fmtINR(emiAfter):"loan closed")+"</td>";
+        body.appendChild(tr);
+      }
+    }
+
     function renderSchedule(){
       if(!lastResult) return;
       var body = g("scheduleBody");
@@ -868,6 +1064,7 @@
     ["price","rate","tenureYears","tenureMonths"].forEach(function(suffix){
       g(suffix).addEventListener("input", function(){ syncDpFields(); recompute(); });
     });
+    g("lockinMonths").addEventListener("input", function(){ recompute(); });
     g("dpAmount").addEventListener("input", function(){ dpMode="amount"; recompute(); syncDpFields(); });
     g("dpPercent").addEventListener("input", function(){ dpMode="percent"; recompute(); syncDpFields(); });
 
@@ -888,7 +1085,14 @@
     g("ppAdd").addEventListener("click", function(){
       var m = parseInt(g("ppMonth").value);
       var a = parseFloat(g("ppAmount").value);
+      var lockIn = getLockIn();
+      g("ppWarn").classList.remove("show");
       if(!m || m<1 || !a || a<=0) return;
+      if(m <= lockIn){
+        g("ppWarn").textContent = "Blocked: month " + m + " falls within the " + lockIn + "-month lock-in period. Earliest allowed part-payment month is " + (lockIn+1) + ".";
+        g("ppWarn").classList.add("show");
+        return;
+      }
       partPayments.push({month:m, amount:a});
       recompute();
     });
@@ -921,7 +1125,136 @@
     recompute();
   }
 
-  initCalculator("car_");
+  // ---------- car-only: lease vs outright comparison ----------
+  var carLoanSnapshot = null;
+  var leaseMaintIncluded = true;
+  var leaseBigEngine = false;
+
+  function maybeAutoFillLeaseDefaults(){
+    if(!carLoanSnapshot || !carLoanSnapshot.price) return;
+    var buyoutEl = document.getElementById("car_leaseBuyout");
+    var resaleEl = document.getElementById("car_leaseResale");
+    if(buyoutEl.dataset.auto !== "0") buyoutEl.value = Math.round(carLoanSnapshot.price*0.15);
+    if(resaleEl.dataset.auto !== "0") resaleEl.value = Math.round(carLoanSnapshot.price*0.45);
+  }
+
+  function updateLeaseCompare(){
+    var enabled = document.getElementById("car_leaseEnable").checked;
+    document.getElementById("car_leaseBody").classList.toggle("disabled", !enabled);
+    document.getElementById("car_leaseOffNote").textContent = enabled ? "" : "(optional — off)";
+    if(!enabled) return;
+
+    maybeAutoFillLeaseDefaults();
+
+    var years = Math.max(1, parseInt(document.getElementById("car_leaseYears").value)||1);
+    var months = years*12;
+    var rent = Math.max(0, parseFloat(document.getElementById("car_leaseRent").value)||0);
+    var buyout = Math.max(0, parseFloat(document.getElementById("car_leaseBuyout").value)||0);
+    var maint = Math.max(0, parseFloat(document.getElementById("car_leaseMaint").value)||0);
+    var taxSlab = Math.max(0, Math.min(45, parseFloat(document.getElementById("car_leaseTaxSlab").value)||0));
+    var resale = Math.max(0, parseFloat(document.getElementById("car_leaseResale").value)||0);
+
+    document.getElementById("car_v-leaseYears").textContent = years + (years===1?" yr":" yrs");
+    document.getElementById("car_v-leaseRent").textContent = fmtINR(rent);
+    document.getElementById("car_v-leaseBuyout").textContent = fmtINR(buyout);
+    document.getElementById("car_v-leaseMaint").textContent = fmtINR(maint);
+    document.getElementById("car_v-leaseTax").textContent = taxSlab + "%";
+    document.getElementById("car_v-leaseResale").textContent = fmtINR(resale);
+
+    var verdictEl = document.getElementById("car_lc-verdict");
+    if(!carLoanSnapshot || carLoanSnapshot.loan<=0 || !carLoanSnapshot.base){
+      ["car_lc-out-dp","car_lc-out-paid","car_lc-out-bal","car_lc-out-maint","car_lc-out-tax","car_lc-out-resale","car_lc-out-net",
+       "car_lc-lease-paid","car_lc-lease-buyout","car_lc-lease-maint","car_lc-lease-tax","car_lc-lease-resale","car_lc-lease-net"]
+        .forEach(function(id){ document.getElementById(id).textContent = "—"; });
+      verdictEl.textContent = "Set up a valid loan amount and tenure above first";
+      verdictEl.style.color = "var(--muted)";
+      return;
+    }
+
+    var dp = carLoanSnapshot.dp;
+    var baseSched = carLoanSnapshot.base.schedule;
+    var emiPaid, outstandingBal;
+    if(months >= baseSched.length){
+      emiPaid = carLoanSnapshot.base.totalPaid;
+      outstandingBal = 0;
+    } else {
+      emiPaid = 0;
+      for(var i=0;i<months;i++){ emiPaid += baseSched[i].emi; }
+      outstandingBal = baseSched[months-1].closing;
+    }
+
+    var outMaintCost = maint*years;
+    var outNet = dp + emiPaid + outstandingBal + outMaintCost - resale;
+
+    var leaseMaintCost = leaseMaintIncluded ? 0 : maint*years;
+    var perqMonthly = leaseBigEngine ? 2400 : 1800;
+    var totalLeaseRent = rent*months;
+    var perqTotal = perqMonthly*months;
+    var taxableBase = Math.max(0, totalLeaseRent - perqTotal);
+    var taxSaved = taxableBase * taxSlab/100;
+    var leaseNet = totalLeaseRent + buyout + leaseMaintCost - taxSaved - resale;
+
+    document.getElementById("car_lc-out-dp").textContent = fmtINR(dp);
+    document.getElementById("car_lc-out-paid").textContent = fmtINR(emiPaid);
+    document.getElementById("car_lc-out-bal").textContent = outstandingBal>0 ? fmtINR(outstandingBal) : "Fully repaid";
+    document.getElementById("car_lc-out-maint").textContent = fmtINR(outMaintCost);
+    document.getElementById("car_lc-out-tax").textContent = "₹0 (no benefit on a personal car loan)";
+    document.getElementById("car_lc-out-resale").textContent = "-" + fmtINR(resale);
+    document.getElementById("car_lc-out-net").textContent = fmtINR(outNet);
+
+    document.getElementById("car_lc-lease-paid").textContent = fmtINR(totalLeaseRent);
+    document.getElementById("car_lc-lease-buyout").textContent = fmtINR(buyout);
+    document.getElementById("car_lc-lease-maint").textContent = leaseMaintIncluded ? "Included in rent" : fmtINR(leaseMaintCost);
+    document.getElementById("car_lc-lease-tax").textContent = fmtINR(taxSaved) + " saved";
+    document.getElementById("car_lc-lease-resale").textContent = "-" + fmtINR(resale);
+    document.getElementById("car_lc-lease-net").textContent = fmtINR(leaseNet);
+
+    var diff = outNet - leaseNet;
+    if(Math.abs(diff) < 1000){
+      verdictEl.textContent = "Roughly a wash — both options cost about the same over " + years + " yrs";
+      verdictEl.style.color = "var(--muted)";
+    } else if(diff > 0){
+      verdictEl.textContent = "Lease wins — saves " + fmtINR(diff) + " over " + years + " yrs, mainly via the tax benefit";
+      verdictEl.style.color = "var(--green)";
+    } else {
+      verdictEl.textContent = "Outright purchase wins — saves " + fmtINR(-diff) + " over " + years + " yrs";
+      verdictEl.style.color = "var(--amber)";
+    }
+  }
+
+  ["car_leaseYears","car_leaseRent","car_leaseBuyout","car_leaseMaint","car_leaseTaxSlab","car_leaseResale"].forEach(function(id){
+    document.getElementById(id).addEventListener("input", function(){
+      if(id==="car_leaseBuyout" || id==="car_leaseResale") this.dataset.auto = "0";
+      updateLeaseCompare();
+    });
+  });
+  document.getElementById("car_leaseMaintIncl").addEventListener("click", function(){
+    leaseMaintIncluded = true;
+    this.classList.add("active");
+    document.getElementById("car_leaseMaintSep").classList.remove("active");
+    updateLeaseCompare();
+  });
+  document.getElementById("car_leaseMaintSep").addEventListener("click", function(){
+    leaseMaintIncluded = false;
+    this.classList.add("active");
+    document.getElementById("car_leaseMaintIncl").classList.remove("active");
+    updateLeaseCompare();
+  });
+  document.getElementById("car_leaseSmallEngine").addEventListener("click", function(){
+    leaseBigEngine = false;
+    this.classList.add("active");
+    document.getElementById("car_leaseBigEngine").classList.remove("active");
+    updateLeaseCompare();
+  });
+  document.getElementById("car_leaseBigEngine").addEventListener("click", function(){
+    leaseBigEngine = true;
+    this.classList.add("active");
+    document.getElementById("car_leaseSmallEngine").classList.remove("active");
+    updateLeaseCompare();
+  });
+  document.getElementById("car_leaseEnable").addEventListener("change", updateLeaseCompare);
+
+  initCalculator("car_", function(data){ carLoanSnapshot = data; updateLeaseCompare(); });
   initCalculator("home_");
 })();
 </script>
